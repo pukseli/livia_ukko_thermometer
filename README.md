@@ -1,6 +1,9 @@
 # Livia Ukko LV129B (`BBQB1`) BLE Protocol & Hardware Reference
 
-An independent community reference for prospective buyers, makers, and smart-home developers looking into the **Livia Ukko LV129B** wireless meat thermometer.
+> [!NOTE]
+> **Unofficial, independent community project.** This repository is not affiliated with, endorsed by, or supported by any thermometer manufacturer, importer, retailer, or mobile app developer. See [Legal Notice & Disclaimer](#legal-notice--disclaimer).
+
+An independent, unofficial community reference for prospective buyers, makers, and smart-home developers looking into the **Livia Ukko LV129B** wireless meat thermometer.
 
 This repository documents the thermometer hardware, OEM background, power/auto-off behavior, and the reverse-engineered Bluetooth Low Energy (BLE) GATT protocol verified against a physical unit.
 
@@ -8,7 +11,7 @@ This repository documents the thermometer hardware, OEM background, power/auto-o
 
 ## Quick Summary for Buyers & Makers
 
-- **100% local BLE GATT:** Works directly over standard Bluetooth Low Energy with no cloud account, no pairing PIN, and no link-layer encryption.
+- **100% local BLE GATT:** Works directly over standard Bluetooth Low Energy with no cloud account, no pairing PIN, and no link-layer encryption. *(Security note: because BLE GATT access is unauthenticated and unencrypted, any device within Bluetooth radio range can connect when the dock is idle and powered on.)*
 - **Dual-sensor probe:** Ships with **1 wireless stainless-steel probe** containing **2 sensors** (`Internal` meat core + `Ambient` grill/oven) at `0.1 °C` resolution, updating roughly every **2 seconds**, paired with an IP67 waterproof probe rating and a USB-C rechargeable LCD booster dock.
 - **Active GATT connection required:** Temperature readings are **not** broadcast in passive BLE advertisements. Passive-only BLE listeners (such as passive ESPHome BLE trackers or passive Theengs advertisement decoders) will not see temperatures without opening a GATT connection and sending the initialization handshake.
 - **One active BLE connection at a time:** The dock accepts only a single GATT client. Close or disconnect the official **Temprobe** mobile app before connecting custom scripts or bridges.
@@ -68,8 +71,12 @@ python examples/read_thermometer.py --address AA:BB:CC:DD:EE:FF --unit C
 
 ## Legal Notice & Disclaimer
 
-This is an independent, community-maintained interoperability reference. It is **not** affiliated with, endorsed by, or supported by any device manufacturer, importer, or retailer. Product and application names (such as "Livia Ukko LV129B", "BBQB1", and "Temprobe") are trademarks or trade names of their respective owners and are used here strictly for nominative identification of compatibility.
+This is an independent, unofficial, community-maintained interoperability reference. It is **not** affiliated with, endorsed by, or supported by any device manufacturer, importer, retailer, chipset vendor, or app developer. All product, chipset, protocol, and application names mentioned in this repository (including "Livia Ukko LV129B", "BBQB1", "Temprobe", "Freqchip", "Inkbird", and "ThermoPro") are trademarks or trade names of their respective owners and are used strictly for nominative identification of compatibility and factual comparison.
 
-This documentation and example code were produced independently to enable interoperability (EU Directive 2009/24/EC; Finnish Copyright Act §§ 25 j–k) based on passive BLE scanning and wire-level Bluetooth HCI traffic observation on the author's own device. The vendor's mobile application was **not** decompiled, modified, or inspected, and this repository contains no vendor source code, binaries, firmware, images, or documentation. The device communicates over unencrypted BLE GATT; no encryption or technical protection measure is circumvented.
+This documentation and example code were produced independently to enable interoperability through black-box observation and testing of wire-level Bluetooth Low Energy traffic on the author's own physical device (EU Directive 2009/24/EC Art. 5(3); Finnish Copyright Act § 25 j(4); without requiring decompilation under Art. 6 / § 25 k). The vendor's mobile application was **not** decompiled, modified, or inspected, and this repository contains no vendor source code, binaries, firmware, images, or documentation. The device communicates over unencrypted BLE GATT with simple frame delimiters; no encryption or effective technological protection measure (Finnish Copyright Act § 50 a) is circumvented.
 
 This software and documentation are provided "AS IS" without warranty of any kind (see [`LICENSE`](LICENSE)). Use at your own risk: incorrect BLE commands may disrupt device operation or affect warranty coverage, and you should never write to the device's OTA firmware service.
+
+## License
+
+All original documentation and example code in this repository are licensed under the [MIT License](LICENSE).

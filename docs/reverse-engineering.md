@@ -27,9 +27,9 @@ Known initialization sequences used by other `fff0`-based cooking thermometers (
 
 ## 4. Bluetooth HCI Traffic Observation
 
-To observe the exact bytes exchanged over the radio interface during initial pairing and normal operation with the **Temprobe** mobile app, Bluetooth HCI snoop logging was enabled on the author's own Android phone during a short session with the thermometer (connect, wait for readings, switch display unit, set a target temperature, stop cook mode).
+To observe the exact bytes exchanged over the radio interface during initial GATT connection and normal operation with the **Temprobe** mobile app, Bluetooth HCI snoop logging was enabled on the author's own Android phone during a short session with the thermometer (connect, wait for readings, switch display unit, set a target temperature, stop cook mode).
 
-The mobile application itself was **not** decompiled, reverse-engineered at the binary/code level, or modified—only the wire-level BLE packets exchanged with the thermometer were observed. Inspecting the captured GATT reads, writes, and notifications revealed the complete protocol in clear text:
+The mobile application itself was **not** decompiled, reverse-engineered at the binary/code level, or modified—only the wire-level BLE packets exchanged with the thermometer were observed. Raw HCI snoop logs (`btsnoop`) are intentionally excluded from this repository to avoid publishing unrelated nearby device identifiers; only minimal, anonymized wire-level examples are kept in [`captures/gatt_and_packets.txt`](../captures/gatt_and_packets.txt). Inspecting the captured GATT reads, writes, and notifications revealed the complete protocol in clear text:
 - Enabling notifications on `fff1`, `fff3`, `fff5` (and ignoring the initial 5-byte `01 02 03 04 05` placeholder frame where start and end bytes differ / length is not 8).
 - Sending the `0x23` display unit command (`23 01 05 00 00 00 00 23` for °F, `23 00 05 00 00 00 00 23` for °C).
 - Clearing all 8 alarm slots (`22 01 00 ... 22` through `22 08 00 ... 22`).

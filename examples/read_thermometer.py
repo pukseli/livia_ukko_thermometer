@@ -1,4 +1,9 @@
+# SPDX-License-Identifier: MIT
 """Minimal standalone BLE reader and protocol helpers for Livia Ukko LV129B (BBQB1).
+
+Independent, unofficial interoperability example — not affiliated with or endorsed
+by any device manufacturer or mobile app developer. Provided "AS IS" without warranty;
+see LICENSE.
 
 Requires Python 3.10+ and ``bleak``::
 
