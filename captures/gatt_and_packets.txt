@@ -1,0 +1,100 @@
+================================================================================
+Livia Ukko LV129B (BBQB1) — Anonymized GATT & Packet Reference Captures
+================================================================================
+Device MAC addresses have been redacted to AA:BB:CC:DD:EE:FF.
+Unrelated nearby BLE devices have been removed.
+
+--------------------------------------------------------------------------------
+1. Advertising & GATT Service/Characteristic Enumeration (bleak capture)
+--------------------------------------------------------------------------------
+Advertisement:
+  Name: BBQB1
+  Address: AA:BB:CC:DD:EE:FF
+  Service UUIDs: ['0000ffe0-0000-1000-8000-00805f9b34fb']
+  Manufacturer Data: 0x0059: 01 01 11 22 33 44 05 09
+  (Static payload; never changes when probe temperature changes.)
+
+Connected to AA:BB:CC:DD:EE:FF:
+
+Service 0000fff0-0000-1000-8000-00805f9b34fb (Vendor specific)
+  Characteristic 0000fff1-0000-1000-8000-00805f9b34fb handle=23 [read, notify]
+    Descriptor 00002902-0000-1000-8000-00805f9b34fb handle=25
+    Descriptor 00002901-0000-1000-8000-00805f9b34fb handle=26
+    Initial read: hex: 00 01 02 03 04  uint8: [0, 1, 2, 3, 4]  len: 5
+  Characteristic 0000fff2-0000-1000-8000-00805f9b34fb handle=27 [write, write-without-response, read]
+    Descriptor 00002901-0000-1000-8000-00805f9b34fb handle=29
+    Initial read: hex: (empty)  len: 0
+  Characteristic 0000fff3-0000-1000-8000-00805f9b34fb handle=30 [read, notify]
+    Descriptor 00002902-0000-1000-8000-00805f9b34fb handle=32
+    Descriptor 00002901-0000-1000-8000-00805f9b34fb handle=33
+    Initial read: hex: (empty)  len: 0
+  Characteristic 0000fff4-0000-1000-8000-00805f9b34fb handle=34 [write, write-without-response]
+    Descriptor 00002901-0000-1000-8000-00805f9b34fb handle=36
+  Characteristic 0000fff5-0000-1000-8000-00805f9b34fb handle=37 [read, notify]
+    Descriptor 00002902-0000-1000-8000-00805f9b34fb handle=39
+    Descriptor 00002901-0000-1000-8000-00805f9b34fb handle=40
+    Initial read: hex: (empty)  len: 0
+
+Service 02f00000-0000-0000-0000-00000000fe00 (Unknown — Freqchip OTA Service; DO NOT WRITE)
+  Characteristic 02f00000-0000-0000-0000-00000000ff03 handle=42 [read]
+    Initial read: hex: (empty)  len: 0
+  Characteristic 02f00000-0000-0000-0000-00000000ff02 handle=44 [read, notify]
+    Descriptor 00002902-0000-1000-8000-00805f9b34fb handle=46
+    Descriptor 00002901-0000-1000-8000-00805f9b34fb handle=47
+    Initial read: hex: 6e 74 66 5f 65 6e 61 62 6c 65  ascii: "ntf_enable"  len: 10
+  Characteristic 02f00000-0000-0000-0000-00000000ff00 handle=48 [read]
+    Initial read: hex: 6f 74 61 5f 74 78 5f 72 65 61 64  ascii: "ota_tx_read"  len: 11
+  Characteristic 02f00000-0000-0000-0000-00000000ff01 handle=50 [write, write-without-response]
+
+Initial notify frames when subscribing without handshake:
+  0000fff1-0000-1000-8000-00805f9b34fb -> hex: 01 02 03 04 05  len: 5
+  0000fff5-0000-1000-8000-00805f9b34fb -> hex: 01 02 03 04 05  len: 5
+  (Subscribing to 02f00000-...ff02 caused the device to drop the connection.)
+
+--------------------------------------------------------------------------------
+2. Observed Wire-Level GATT Handshake & Command Sequence
+--------------------------------------------------------------------------------
+# Connect to AA:BB:CC:DD:EE:FF and discover services:
+#   0000fff0-0000-1000-8000-00805f9b34fb (primary telemetry/control)
+#   02f00000-0000-0000-0000-00000000fe00 (OTA service; do not touch)
+
+# Enable notifications (fff1, fff3, fff5); initial 5-byte frames are ignored:
+NOTIFY_ON -> 0000fff1-0000-1000-8000-00805f9b34fb
+NOTIFY_ON -> 0000fff3-0000-1000-8000-00805f9b34fb
+RX <- 0000fff1: 01 02 03 04 05  (5-byte placeholder; byte[0] != byte[4], ignored)
+NOTIFY_ON -> 0000fff5-0000-1000-8000-00805f9b34fb
+RX <- 0000fff5: 01 02 03 04 05  (5-byte placeholder; len != 8, ignored)
+
+# Handshake: display unit (0x23), clear alarm slots 1..8 (0x22), battery query (0x24)
+TX -> 0000fff4: 23 01 05 00 00 00 00 23  (set display unit: 0x01 = °F)
+TX -> 0000fff4: 22 01 00 00 00 00 00 22  (clear alarm slot 1)
+TX -> 0000fff4: 22 02 00 00 00 00 00 22  (clear alarm slot 2)
+...
+TX -> 0000fff4: 22 08 00 00 00 00 00 22  (clear alarm slot 8)
+TX -> 0000fff4: 24 00 00 00 00 00 00 24  (query battery levels)
+
+# Echoes and battery response on fff1:
+RX <- 0000fff1: 23 01 05 00 00 00 00 23  (command echo)
+RX <- 0000fff1: 22 01 00 00 00 00 00 22  (command echo)
+RX <- 0000fff1: 24 64 64 00 00 00 00 24  (battery reply: 100% / 100%)
+
+# Switching display unit to Celsius:
+TX -> 0000fff4: 23 00 05 00 00 00 00 23  (set display unit: 0x00 = °C)
+
+# Setting target temperature (52.0 °C -> 126 °F -> 0x007E little-endian) and cook/buzzer state:
+TX -> 0000fff4: 22 01 01 7E 00 00 00 22  (slot 1 enabled, target = 126 °F)
+TX -> 0000fff4: 28 01 01 00 00 00 00 28  (cook / buzzer mode enabled)
+TX -> 0000fff4: 28 01 00 00 00 00 00 28  (cook / buzzer mode disabled)
+
+# Temperature notifications on fff5 (int16 LE tenths of °C; 0xFFF6 = -10 = disconnected):
+RX <- 0000fff5: E2 00 EC 00 F6 FF F6 FF  (Internal: 22.6 °C, Ambient: 23.6 °C, Probe 2: -10/-10)
+RX <- 0000fff5: E6 00 ED 00 F6 FF F6 FF  (Internal: 23.0 °C, Ambient: 23.7 °C, Probe 2: -10/-10)
+
+--------------------------------------------------------------------------------
+3. Live-Verified Temperature Stream Frames (0000fff5, ~2 s cadence)
+--------------------------------------------------------------------------------
+t+3.75 s | 2b 01 2b 01 f6 ff f6 ff | Internal: 29.9 C | Ambient: 29.9 C | Probe 2: disconnected (-10)
+t+5.81 s | 2a 01 2a 01 f6 ff f6 ff | Internal: 29.8 C | Ambient: 29.8 C | Probe 2: disconnected (-10)
+t+8.16 s | 28 01 29 01 f6 ff f6 ff | Internal: 29.6 C | Ambient: 29.7 C | Probe 2: disconnected (-10)
+t+9.80 s | 27 01 28 01 f6 ff f6 ff | Internal: 29.5 C | Ambient: 29.6 C | Probe 2: disconnected (-10)
+t+12.14s | 25 01 28 01 f6 ff f6 ff | Internal: 29.3 C | Ambient: 29.6 C | Probe 2: disconnected (-10)

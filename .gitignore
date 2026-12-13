@@ -1,0 +1,39 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.DS_Store
+
+# Capture logs & local databases
+*.log
+*.jsonl
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets & environment
+.env
+.env.*
+*.pem
+*.key
+
+# Vendor binaries, captures & reverse-engineering artifacts
+*.apk
+*.xapk
+*.ipa
+*.dex
+*.jar
+*.so
+*.bin
+*.hex
+*.elf
+*.pcap
+*.pcapng
+*.cfa
+btsnoop*
+bugreport*
+dumpstate*
+decompiled/
+jadx*/
+ghidra*/
