@@ -127,7 +127,7 @@ All known TX frames are `8` bytes long and use the command ID as both the first 
 | `0x22` | `22 <pos> 01 <F_lo> <F_hi> 00 00 22` | Set target temperature alarm (`enable=1`) | **Target temperature is encoded as integer Fahrenheit (`uint16 LE`)**, even when the dock LCD is in °C!<br>• `52.0 °C` → `round(52 * 9 / 5 + 32) = 126 °F` (`0x007E`) → `22 01 01 7E 00 00 00 22` (observed in BLE capture)<br>• `20.0 °C` → `68 °F` (`0x0044`) → `22 01 01 44 00 00 00 22` (live-verified) |
 | `0x24` | `24 00 00 00 00 00 00 24` | Query battery level | Dock responds on `fff1` with `24 <b1> <b2> 00 00 00 00 24`. |
 | `0x28` | `28 01 01 00 00 00 00 28` | Enable cook mode / dock buzzer | Live-verified: combined with `22 01 01 44 00 00 00 22` (20 °C target at room temp), activates the dock buzzer. |
-| `0x28` | `28 01 00 00 00 00 00 28` | Disable cook mode / silence buzzer | Live-verified: stops active cook alarm/buzzer state. |
+| `0x28` | `28 01 00 00 00 00 00 28` | Disable cook mode / silence buzzer | Live-verified: stops active cook alarm/buzzer state. On another LV129B, sending only this packet did not stop a buzzer that was already sounding. It stopped when the target was cleared as well (`22 01 00 00 00 00 00 22`). |
 
 ### Target Persistence
 
@@ -136,6 +136,14 @@ The dock stores the probe 1 internal target (`pos = 1`) and handles its alarm on
 - The target stays on the dock after the BLE client disconnects, and after the dock was switched off for about a minute and on again.
 - With the buzzer enabled (`28 01 01 00 00 00 00 28`), the dock sounds at the target without any BLE connection.
 - A client that connects and skips `pos = 1` during initialization leaves the target and its alarm in place.
+
+### Alarm Behavior
+
+Live-verified:
+
+- Pressing the dock's button silences a sounding alarm and keeps the target.
+- After an alarm was silenced, it sounds again when the temperature falls below the target and then reaches it again. No command is needed for this.
+- A target at `pos = 2` also sounds the buzzer when it is reached, but the display does not show it. With only `pos = 2` set, the display shows three dashes, the same as without any target, and the dashes disappear while the alarm sounds.
 
 ---
 
