@@ -16,6 +16,7 @@ Key characteristics:
 - The `0x0059` manufacturer payload is **static** and does **not** change when probe temperatures change.
 - Temperature readings are **never** broadcast in advertising packets; an active GATT connection and initialization sequence are required.
 - No BLE pairing PIN or link-layer encryption is required.
+- The dock stops advertising while a client is connected, so other devices cannot see it until that connection ends.
 
 ---
 
@@ -63,6 +64,7 @@ After establishing a GATT connection:
    - Fahrenheit (`°F`): `23 01 05 00 00 00 00 23`
 4. Wait `0.05 s`, then clear all 8 OEM alarm slots (`pos = 1..8`, spacing writes by `0.05 s`):
    - `22 01 00 00 00 00 00 22` through `22 08 00 00 00 00 00 22`
+   - Clearing `pos = 1` erases the target stored on the dock (see [Target Persistence](#target-persistence)). To keep it, skip `pos = 1`: the temperature stream also starts after clearing only `pos = 2..8`.
 5. Request the initial battery status:
    - `24 00 00 00 00 00 00 24`
 6. During the session:
@@ -127,6 +129,14 @@ All known TX frames are `8` bytes long and use the command ID as both the first 
 | `0x28` | `28 01 01 00 00 00 00 28` | Enable cook mode / dock buzzer | Live-verified: combined with `22 01 01 44 00 00 00 22` (20 °C target at room temp), activates the dock buzzer. |
 | `0x28` | `28 01 00 00 00 00 00 28` | Disable cook mode / silence buzzer | Live-verified: stops active cook alarm/buzzer state. |
 
+### Target Persistence
+
+The dock stores the probe 1 internal target (`pos = 1`) and handles its alarm on its own. Live-verified:
+
+- The target stays on the dock after the BLE client disconnects, and after the dock was switched off for about a minute and on again.
+- With the buzzer enabled (`28 01 01 00 00 00 00 28`), the dock sounds at the target without any BLE connection.
+- A client that connects and skips `pos = 1` during initialization leaves the target and its alarm in place.
+
 ---
 
 ## 6. Power Management & Known Unknowns
@@ -145,4 +155,4 @@ Because dropping BLE causes the dock to shut down after its idle timeout, long c
 - **`0x23` byte 2 (`0x05`):** Remained `0x05` in every observed unit-switch command (`23 00 05 00 00 00 00 23` and `23 01 05 00 00 00 00 23`). It may represent a pre-alarm or settings parameter, but other values were not tested.
 - **Ambient temperature range (`pos = 2`):** Clearing `pos=2` (`22 02 00 00 00 00 00 22`) was observed directly during initialization. Setting a min/max ambient range on `pos=2` was not captured or tested live.
 - **Characteristics `0000fff2` & `0000fff3`:** `fff3` is subscribed during init and `fff2` is writable, but neither carried traffic during single-probe LV129B monitoring. Their behavior on multi-probe OEM models (probes 2–4) was not tested.
-- **Battery byte order (`b1` vs. `b2`):** Both bytes returned `100 %` (`0x64 0x64`) during testing, so which byte maps to the probe versus the charging dock has not yet been differentiated by draining one independently.
+- **Battery byte order (`b1` vs. `b2`):** Both bytes returned `100 %` (`0x64 0x64`) during testing, so which byte maps to the probe versus the charging dock has not yet been differentiated by draining one independently. On another LV129B, `b1` moved up and down between `69 %` and `74 %` over about 50 minutes, while `b2` was `100 %` in all 247 replies. `b2` has not been seen below `100 %` on that unit so far, so it may not be a measured value.
