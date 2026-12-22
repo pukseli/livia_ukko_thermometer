@@ -16,6 +16,7 @@ Key characteristics:
 - The `0x0059` manufacturer payload is **static** and does **not** change when probe temperatures change.
 - Temperature readings are **never** broadcast in advertising packets; an active GATT connection and initialization sequence are required.
 - No BLE pairing PIN or link-layer encryption is required.
+- The dock stops advertising while a client is connected, so other devices cannot see it until that connection ends.
 
 ---
 
@@ -63,6 +64,7 @@ After establishing a GATT connection:
    - Fahrenheit (`°F`): `23 01 05 00 00 00 00 23`
 4. Wait `0.05 s`, then clear all 8 OEM alarm slots (`pos = 1..8`, spacing writes by `0.05 s`):
    - `22 01 00 00 00 00 00 22` through `22 08 00 00 00 00 00 22`
+   - Clearing `pos = 1` erases the target stored on the dock (see [Target Persistence](#target-persistence)). To keep it, skip `pos = 1`: on another LV129B, the temperature stream started as soon as `pos = 2` was written (cleared or set). Writing only the other slots, the unit, the buzzer or the battery query did not start it.
 5. Request the initial battery status:
    - `24 00 00 00 00 00 00 24`
 6. During the session:
@@ -91,6 +93,7 @@ Decoding rules:
 - **Framing filter:** Reject any frame whose length is not `8` bytes (including the initial 5-byte `01 02 03 04 05` SDK placeholder).
 - **Disconnected / missing sensor sentinel:** Raw value `-10` (`0xFFF6`, bytes `f6 ff` little-endian, `65526` unsigned) indicates an unpopulated or disconnected channel (`None`).
 - **Valid range:** `-500 .. 5000` (`-50.0 °C .. 500.0 °C`). Values outside this range are treated as invalid (`None`).
+- **Below 0 °C:** On another LV129B, negative values were not sent as two's complement. The highest bit is the sign, and the other 15 bits are the size: `04 80` = `-0.4 °C`, `64 80` = `-10.0 °C`. Checked in a freezer for both sensors, against the display. Both stayed at exactly `-10.0 °C`, which seems to be the lowest value. The sentinel `f6 ff` is still a missing sensor.
 - **Always Celsius:** The `fff5` notification stream **always** transmits values in degrees Celsius regardless of whether the dock's LCD is configured to `°C` or `°F`.
 
 #### Worked Examples
@@ -125,7 +128,24 @@ All known TX frames are `8` bytes long and use the command ID as both the first 
 | `0x22` | `22 <pos> 01 <F_lo> <F_hi> 00 00 22` | Set target temperature alarm (`enable=1`) | **Target temperature is encoded as integer Fahrenheit (`uint16 LE`)**, even when the dock LCD is in °C!<br>• `52.0 °C` → `round(52 * 9 / 5 + 32) = 126 °F` (`0x007E`) → `22 01 01 7E 00 00 00 22` (observed in BLE capture)<br>• `20.0 °C` → `68 °F` (`0x0044`) → `22 01 01 44 00 00 00 22` (live-verified) |
 | `0x24` | `24 00 00 00 00 00 00 24` | Query battery level | Dock responds on `fff1` with `24 <b1> <b2> 00 00 00 00 24`. |
 | `0x28` | `28 01 01 00 00 00 00 28` | Enable cook mode / dock buzzer | Live-verified: combined with `22 01 01 44 00 00 00 22` (20 °C target at room temp), activates the dock buzzer. |
-| `0x28` | `28 01 00 00 00 00 00 28` | Disable cook mode / silence buzzer | Live-verified: stops active cook alarm/buzzer state. |
+| `0x28` | `28 01 00 00 00 00 00 28` | Disable cook mode / silence buzzer | Live-verified: stops active cook alarm/buzzer state. On another LV129B, sending only this packet did not stop a buzzer that was already sounding. It stopped when the target was cleared as well (`22 01 00 00 00 00 00 22`). |
+
+### Target Persistence
+
+The dock stores the probe 1 internal target (`pos = 1`) and handles its alarm on its own. Live-verified:
+
+- The target stays on the dock after the BLE client disconnects, and after the dock was switched off for about a minute and on again.
+- With the buzzer enabled (`28 01 01 00 00 00 00 28`), the dock sounds at the target without any BLE connection.
+- A client that connects and skips `pos = 1` during initialization leaves the target and its alarm in place.
+
+### Alarm Behavior
+
+Live-verified:
+
+- Pressing the dock's button silences a sounding alarm and keeps the target.
+- The buzzer stops by itself when the temperature falls below the target.
+- After an alarm was silenced, it sounds again when the temperature falls below the target and then reaches it again. No command is needed for this, and changes of less than `0.5 °C` are enough.
+- A target at `pos = 2` follows the ambient sensor and also sounds the buzzer, but the display does not show it. With only `pos = 2` set, the display shows three dashes, the same as without any target, and the dashes disappear while the alarm sounds.
 
 ---
 
@@ -136,7 +156,7 @@ All known TX frames are `8` bytes long and use the command ID as both the first 
 No remote BLE power-off command has been observed in the protocol or companion app. The physical dock turns off only through:
 1. Holding the dock's power button for ~`3` seconds.
 2. Placing the probe back into the charging dock (~`5` minutes inactivity timeout).
-3. Automatic power-off (~`5–10` minutes after BLE disconnects with no active connection).
+3. Automatic power-off (~`5–10` minutes after BLE disconnects with no active connection). Another LV129B was still on after `40` minutes without a connection, with the probe outside of the dock and a target set.
 
 Because dropping BLE causes the dock to shut down after its idle timeout, long cooks monitored from a laptop or PC require disabling OS sleep / Modern Standby while monitoring.
 
@@ -145,4 +165,4 @@ Because dropping BLE causes the dock to shut down after its idle timeout, long c
 - **`0x23` byte 2 (`0x05`):** Remained `0x05` in every observed unit-switch command (`23 00 05 00 00 00 00 23` and `23 01 05 00 00 00 00 23`). It may represent a pre-alarm or settings parameter, but other values were not tested.
 - **Ambient temperature range (`pos = 2`):** Clearing `pos=2` (`22 02 00 00 00 00 00 22`) was observed directly during initialization. Setting a min/max ambient range on `pos=2` was not captured or tested live.
 - **Characteristics `0000fff2` & `0000fff3`:** `fff3` is subscribed during init and `fff2` is writable, but neither carried traffic during single-probe LV129B monitoring. Their behavior on multi-probe OEM models (probes 2–4) was not tested.
-- **Battery byte order (`b1` vs. `b2`):** Both bytes returned `100 %` (`0x64 0x64`) during testing, so which byte maps to the probe versus the charging dock has not yet been differentiated by draining one independently.
+- **Battery byte order (`b1` vs. `b2`):** Both bytes returned `100 %` (`0x64 0x64`) during testing, so which byte maps to the probe versus the charging dock has not yet been differentiated by draining one independently. On another LV129B, `b1` moved up and down between `69 %` and `74 %` over about 50 minutes, while `b2` was `100 %` in all 247 replies. `b2` has not been seen below `100 %` on that unit so far, so it may not be a measured value.
