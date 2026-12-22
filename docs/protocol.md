@@ -64,7 +64,7 @@ After establishing a GATT connection:
    - Fahrenheit (`°F`): `23 01 05 00 00 00 00 23`
 4. Wait `0.05 s`, then clear all 8 OEM alarm slots (`pos = 1..8`, spacing writes by `0.05 s`):
    - `22 01 00 00 00 00 00 22` through `22 08 00 00 00 00 00 22`
-   - Clearing `pos = 1` erases the target stored on the dock (see [Target Persistence](#target-persistence)). To keep it, skip `pos = 1`: the temperature stream also starts after clearing only `pos = 2..8`.
+   - Clearing `pos = 1` erases the target stored on the dock (see [Target Persistence](#target-persistence)). To keep it, skip `pos = 1`: on another LV129B, the temperature stream started as soon as `pos = 2` was written (cleared or set). Writing only the other slots, the unit, the buzzer or the battery query did not start it.
 5. Request the initial battery status:
    - `24 00 00 00 00 00 00 24`
 6. During the session:
@@ -93,6 +93,7 @@ Decoding rules:
 - **Framing filter:** Reject any frame whose length is not `8` bytes (including the initial 5-byte `01 02 03 04 05` SDK placeholder).
 - **Disconnected / missing sensor sentinel:** Raw value `-10` (`0xFFF6`, bytes `f6 ff` little-endian, `65526` unsigned) indicates an unpopulated or disconnected channel (`None`).
 - **Valid range:** `-500 .. 5000` (`-50.0 °C .. 500.0 °C`). Values outside this range are treated as invalid (`None`).
+- **Below 0 °C:** On another LV129B, negative values were not sent as two's complement. The highest bit is the sign, and the other 15 bits are the size: `04 80` = `-0.4 °C`, `64 80` = `-10.0 °C`. Checked in a freezer for both sensors, against the display. Both stayed at exactly `-10.0 °C`, which seems to be the lowest value. The sentinel `f6 ff` is still a missing sensor.
 - **Always Celsius:** The `fff5` notification stream **always** transmits values in degrees Celsius regardless of whether the dock's LCD is configured to `°C` or `°F`.
 
 #### Worked Examples
@@ -142,8 +143,9 @@ The dock stores the probe 1 internal target (`pos = 1`) and handles its alarm on
 Live-verified:
 
 - Pressing the dock's button silences a sounding alarm and keeps the target.
-- After an alarm was silenced, it sounds again when the temperature falls below the target and then reaches it again. No command is needed for this.
-- A target at `pos = 2` also sounds the buzzer when it is reached, but the display does not show it. With only `pos = 2` set, the display shows three dashes, the same as without any target, and the dashes disappear while the alarm sounds.
+- The buzzer stops by itself when the temperature falls below the target.
+- After an alarm was silenced, it sounds again when the temperature falls below the target and then reaches it again. No command is needed for this, and changes of less than `0.5 °C` are enough.
+- A target at `pos = 2` follows the ambient sensor and also sounds the buzzer, but the display does not show it. With only `pos = 2` set, the display shows three dashes, the same as without any target, and the dashes disappear while the alarm sounds.
 
 ---
 
@@ -154,7 +156,7 @@ Live-verified:
 No remote BLE power-off command has been observed in the protocol or companion app. The physical dock turns off only through:
 1. Holding the dock's power button for ~`3` seconds.
 2. Placing the probe back into the charging dock (~`5` minutes inactivity timeout).
-3. Automatic power-off (~`5–10` minutes after BLE disconnects with no active connection).
+3. Automatic power-off (~`5–10` minutes after BLE disconnects with no active connection). Another LV129B was still on after `40` minutes without a connection, with the probe outside of the dock and a target set.
 
 Because dropping BLE causes the dock to shut down after its idle timeout, long cooks monitored from a laptop or PC require disabling OS sleep / Modern Standby while monitoring.
 
